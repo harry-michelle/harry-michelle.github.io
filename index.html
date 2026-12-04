@@ -63,7 +63,7 @@
   <p>Attire: Dressy Casual<br>Kindly avoid wearing white</p>
   <p>Come hungry, stay late.</p>
 </main>
-<button id="start" class="ui" type="button" aria-label="Tap to begin. The card is covered in cinnabar sand. Brush it aside with a finger and the invitation shows where you brush; then give the phone a shake and the sand slowly slides away from the card. Tilt to pour the rest off, or keep brushing."><span>Tap to begin</span></button>
+<button id="start" class="ui" type="button" aria-label="Tap to begin. The card is covered in cinnabar sand. Brush it aside with a finger to find the date; then give the phone a shake and the sand slowly slides off, clinging to the words as it goes, until the whole invitation shows. Tilt to pour the rest off, or keep brushing."><span>Tap to begin</span></button>
 <div id="hint" class="ui" aria-hidden="true">Brush the sand aside</div>
 <noscript><style>html,body{background:#f1eade}.sr{position:fixed;inset:0;width:auto;height:auto;clip:auto;clip-path:none;white-space:normal;display:flex;flex-direction:column;justify-content:center;text-align:center;color:#9c2a17;font:16px/1.5 sans-serif}</style></noscript>
 <script>
@@ -81,34 +81,46 @@ if (Q.has("noui")) document.documentElement.classList.add("noui");
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.substr(i, 2), 16) / 255);
 const PAPER = hex(Q.get("paper") ? "#" + Q.get("paper") : "#f1eade");
 // Cinnabar sand (Harry 12/04 «我觉得沙太暗了», 米笑儿 «可以沙子颜色亮一点», then Harry «沙粒要像朱砂一样的»): the loose sand is
-// ground cinnabar, a clear warm vermilion, and its thick body is less shadowed. The grains caught in the glue keep the ink
-// of the delivered card (INK), the same cinnabar settled denser: the words, the 囍 and the frame keep their contrast.
-// Sand, ink and frame share one hue (about 9°), only their lightness differs. (#e0502c read orange; a body above 0.8
+// ground cinnabar, a clear warm vermilion, and its thick body is less shadowed. The grains caught in the glue are the same
+// sand (Harry 12/04 «字的颜色要match沙的颜色»): the words, the 囍 and the frame are written in the loose grains' own colour,
+// shade and glint, never a separate ink. (#e0502c read orange; a body above 0.8
 // makes the grains read as dark freckles on a bright sheet, so the body stays at 0.8.)
 const SAND = hex(Q.get("sand") ? "#" + Q.get("sand") : "#e3452b");
-const INK = hex(Q.get("ink") ? "#" + Q.get("ink") : "#c8381f");
+const INK = Q.get("ink") ? hex("#" + Q.get("ink")) : SAND;
 const BODYK = +Q.get("bk") || 0.8;     // light of thick sand relative to a single grain (was 0.5: a dark brick sheet)
 const FINE = +Q.get("fine") || 0.65, NSUB = +Q.get("nsub") || 5; // drawn grain size (of Type and attire's); drawn grains per simulated grain
 const COVER = hex("#a93420"); // the page colour before the first frame: the measured average of the full sand sheet
 
-// Order (Harry 12/04, «一开始的文字是只能提示用手指抹开，然后抹开了之后再give it a shake», «一开始不shake»): the card
-// opens fully covered and only a finger works. Under the sand the whole card is already written in glued grains, each
-// line in its own place, so wherever the guest's finger brushes, the words there show (12/04 fix: the names used to stay
-// blank until the very end, 米笑儿 «无名氏»). Once some sand is brushed aside the hint turns to «Give it a shake»: the
-// shake levels the furrows back, and the sheet slowly loosens off the card. A shake before any brushing does nothing.
+// Two moments (Harry 12/04, «你忘记我们需要两个moment 第一个先拨开只能显示日期 然后再shake 满满reveal 用沙黏在字上才显示»):
+// 1  the card opens fully covered and only a finger works. Under the sand only the date and time are written, in glued
+//    grains in their own place: brushing anywhere else finds bare paper. Once the date is brushed clear the hint turns to
+//    «Give it a shake». A shake before any brushing does nothing.
+// 2  the shake levels the furrows back and the whole card's glue comes alive under the sheet. The sheet slowly loosens
+//    off the card from the date outward; grains sliding over the glue stick to it, so every other word, the drawing,
+//    the 囍 and the frame are written by the sand as it passes, slowly, where it sticks.
 // Never a fade: every change is grains moving.
 const SHAKE_G = +Q.get("shake") || 1.2;                        // a shake: the phone's own acceleration (gravity removed) above this, in g
 const DATE_AT = "card";                                        // the date waits under the sand in its own place on the card
-const DSCALE = 1;                                              // the date layer (used only to measure how clear the date is) is the card's own date
+const DSCALE = 1;                                              // the date layer (moment 1's only glue) is the card's own date, at its own size
 const STILL = 0.15;                                            // until the card is opened the sheet only shivers with the tilt, edges closed
 const ARM_T = 1.5, ARM_CLR = 0.4, ARM_BARE = 0.06;             // the shake arms after this much brushing (s) once the date is this clear, or this share of the screen is bare
 // Harry 12/04: every reveal is slow. After the second shake the sheet loosens off the card from the middle and slides
 // out toward the edges (no burst); the guest finishes it by tilting the sand off an edge or brushing it aside with a finger.
 const LOOSE = +Q.get("loose") || 0.3;                          // strength (G) of the slow push that parts the sheet from the middle
 const LOOSE_T = [1.1, 4.2, 7.4].map((t) => t * (+Q.get("looset") || 1)); // seconds: push fully on, starts to ease, gone
-const LOOSE_OFF = Q.has("looseoff") ? +Q.get("looseoff") : 0.5; // while it loosens: chance a grain sliding into an edge goes over it
+const LOOSE_OFF = Q.has("looseoff") ? +Q.get("looseoff") : 0.2; // while it loosens: chance a grain sliding into an edge goes over it (low: more sand stays)
 const POUR = +Q.get("pour") || 3.2;                            // rate (/s per unit of tilt past 0.1) at which sand pressed on the low edge pours off
 const BR = +Q.get("brush") || 22;                              // finger: css px radius that pushes all the sand aside; a soft rim to BR·1.45
+// Moment 2 has three inputs that mix, and each alone writes the card: the shake, pouring the sand about by tilting the phone
+// (Harry 12/04, «还是可以利用陀螺仪倒沙的 自由度很高 到沙也会完成字») and painting with a finger («第二阶段手指也可以画 画到的地方就会
+// 给字着色»: the words under the fingertip take their grains, the paper never does). More sand stays on the card and some of
+// it rests around the words («沙子多一点 可以有余量在周围»); SCATTER s after the shake the surplus scatters off and leaves the
+// clean card («最后timer30s会消失散落»). The timer is also the finish for a guest who stops: no one is left with a half card.
+const PAINT = Q.has("paint") ? +Q.get("paint") : 0.75;         // one pass of the finger over a word writes about this share of its grains
+const PAINT_R = +Q.get("paintr") || 0.85;                      // painting radius, of the finger's push radius BR
+const HALO_R = +Q.get("halo") || 8;                            // css px around the words where passing sand may come to rest
+const HOLD_B = Q.has("hold") ? +Q.get("hold") : 0.04, HCAP = +Q.get("hcap") || 0.45, HOLD_MU = 0.5; // rest chance per css px slid there; most layers held; its grip (a steep tilt frees it)
+const SCATTER = +Q.get("scatter") || 30;                       // s after the shake: the surplus scatters off the card
 const COARSE = matchMedia("(pointer: coarse)").matches;        // a touch screen (two fingers tilt when there is no gyro)
 
 const $ = (id) => document.getElementById(id);
@@ -153,6 +165,8 @@ uniform vec3 uPaper, uSand, uInk, uBase;
 uniform vec2 uTilt, uBody;
 ${COMMON}
 const float GS = .8;   // finer grains caught in the glue (was 1 css): cleaner small type
+// a caught grain is lit exactly like a loose grain resting on flat paper (litAt of a flat surface), crystal glint included
+const float LFLAT = .74 + .36 * .6017;
 vec2 mk(vec2 px){ vec2 m = (px - uRect.xy) / uRect.zw;
   if (m.x < 0. || m.y < 0. || m.x > 1. || m.y > 1.) return vec2(0.); return texture2D(uG, m).rg; }
 float glue(vec2 px){ return mk(px).x; }
@@ -173,7 +187,8 @@ float stuckAt(vec2 css, out float shad, out vec3 scol){
     vec2 dv = (p - c) / r;
     float cv = clamp((1. - length(dv)) * px + .5, 0., 1.);
     shad = max(shad, clamp((1. - length((p - SH - c) / r)) * px * .6 + .5, 0., 1.));
-    if (cv > a) { a = cv; scol = toneOf(uInk, hash(gc + 51.3), hash(gc + 87.7)) * (.6 + .55 * ball(dv)) * .92; }
+    if (cv > a) { a = cv; float b = ball(dv), k = hash(gc + 37.9);
+      scol = toneOf(uInk, hash(gc + 51.3), hash(gc + 87.7)) * (.6 + .55 * b) * LFLAT + step(.93, k) * vec3(1., .84, .74) * .42 * pow(b, 7.); }
   }
   return a;
 }
@@ -290,7 +305,7 @@ function useLayout(name) {
   if (layout === name || !masks[name]) return false; layout = name; dateCv = null;
   return true;
 }
-// Which glue is live: none (sealed before the tap) or the whole card. The date layer is kept only to measure how clear the date is.
+// Which glue is live: none (sealed before the tap), the date alone (moment 1, until the shake) or the whole card (moment 2).
 let glueMode = "none", dateCv = null, dateKey = "";
 const BLANK = document.createElement("canvas"); BLANK.width = BLANK.height = 4;
 BLANK.getContext("2d").fillRect(0, 0, 4, 4);
@@ -327,7 +342,7 @@ function buildGlue() {
   GV.cardN = cn;
 }
 function applyGlue() {
-  const v = GV[glueMode]; glueG = v.G; glueSum = v.sum; glueF = v.F; glueA = v.A;
+  const v = GV[glueMode]; glueG = v.G; glueSum = v.sum; glueF = v.F; glueA = v.A; haloA = v.H;
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tGv[glueMode]);
 }
 
@@ -345,7 +360,7 @@ const SHEET = 1.65;                     // layers of sand in the starting sheet
 const P0 = 100000, A0 = 360 * 780;      // reference grain density (grains per 360×780 css): bead and cell sizes scale against it
 const PB = 40000, PMIN = 30000, PMAXN = 64000; // grain budget per 360×780 css (one JS loop per grain per frame): fewer, larger grains
 let CELL = 3, LAYER = 2, BEAD = 1;      // css px per grid cell; grains in a cell that make one layer; bead size scale
-let NX = 0, NY = 0, N = 0, cw = 3, ch = 3, icw = 1 / 3, ich = 1 / 3, cnt, mcn, hb, pq, tmp, hold, ppx, ppy, cfa, E, rough, glueG = null, glueSum = 1, glueF = null, glueA = null, FW = 0, FH = 0, sbuf;
+let NX = 0, NY = 0, N = 0, cw = 3, ch = 3, icw = 1 / 3, ich = 1 / 3, cnt, mcn, hb, pq, tmp, hold, ppx, ppy, cfa, E, rough, glueG = null, glueSum = 1, glueF = null, glueA = null, haloA = null, holdOn = false, FW = 0, FH = 0, sbuf;
 let P = 0, alive = 0, xy, vel, mu, seed, mov, rFrom, rTo, rDelay, kDirty = true;
 const G = 1500, DRAG = 3.4, KP = 1.5, PMAX = 0.9, PH0 = 1.95;  // pressure only pushes where sand piles above the sheet
 // dry sand (Harry 12/04, «沙子不能像是液体»): grains hold until pushed past their own friction, then slip; kinetic friction
@@ -354,7 +369,13 @@ const G = 1500, DRAG = 3.4, KP = 1.5, PMAX = 0.9, PH0 = 1.95;  // pressure only 
 const KIN = 0.88, VSTOP = 22, REP = 0.22, CONT = 0.55, SCAT = 0.45; // kinetic/static; stop speed css/s; repose (G); contagion; sideways scatter
 const muOf = () => 0.14 + 0.42 * Math.pow(rnd(), 0.85);              // a grain's friction: a few slip early, most hold until the tilt is real
 const AS = 0.03, BS = 0.0032, STK = 7;  // catch rate at rest (/s), per css px slid over glue; grains that fill a cell
-const POFF = 0.3, VOFF = 40, TRK = 0.35; // edge: chance a grain hitting it falls off; min speed (css/s) of a hit; trickle (/s) of grains pressed on it
+// moment 2: the whole card's glue is fresh and tacky under the sheet. Sand resting on it settles onto the words (catch at
+// rest × CLING_A: a cell under sand fills with a time constant of about STK/(AS·CLING_A) s), and sand sliding over it
+// leaves grains on them as it passes (× CLING_B); a finger dragging sand over a word in moment 2 leaves grains too (× BCLING)
+const CLING_A = +Q.get("clinga") || 30, CLING_B = +Q.get("clingb") || 20, BCLING = +Q.get("bcling") || 1.8;
+const LOOSE_DELAY = Q.has("loosedelay") ? +Q.get("loosedelay") : 0.9; // s after the shake the sand rests on the glue before it slides
+let clA = 1, clB = 1;
+const POFF = 0.3, VOFF = 40, TRK = Q.has("trk") ? +Q.get("trk") : 0.12; // edge: chance a grain hitting it falls off; min speed (css/s) of a hit; trickle (/s) of grains pressed on it (low: the sand stays to be poured)
 const THROW = 1.5, THRMAX = 3, MOTK = 3.0; // throw (G) per unit shake; cap; G per G of phone acceleration
 const DUST = 0.12;                      // loose sand left (of the start) below which the last dust settles on the glue
 const BODY = [0.5, 1.25], RELIEF = 0.8; // thick sand turns into an opaque body between these layer counts; surface relief gain (low: dry, no sheen)
@@ -435,7 +456,12 @@ function makeGlue(src) { // glue coverage per grid cell, and a 1 css px glue map
   for (let y = 0; y < FH; y++) { const gy = Math.min(NY - 1, (y / ch) | 0);
     for (let x = 0; x < FW; x++) if (F[y * FW + x] > 64) { const gx = Math.min(NX - 1, (x / cw) | 0);
       for (let j = Math.max(0, gy - 1); j <= Math.min(NY - 1, gy + 1); j++) for (let i = Math.max(0, gx - 1); i <= Math.min(NX - 1, gx + 1); i++) A[j * NX + i] = 1; } }
-  return { G: Gc, sum: Math.max(sum, 1e-3), F, A };
+  // H: cells within HALO_R of the words but off them, where sand sliding past may come to rest (moment 2's surplus)
+  const H = new Uint8Array(N), hr = Math.max(1, Math.round(HALO_R / cw)), hr2 = (hr + 0.5) * (hr + 0.5);
+  for (let gy = 0; gy < NY; gy++) for (let gx = 0; gx < NX; gx++) { if (!(Gc[gy * NX + gx] > 0.05)) continue;
+    for (let j = -hr; j <= hr; j++) for (let i = -hr; i <= hr; i++) { const yy = gy + j, xx = gx + i;
+      if (i * i + j * j > hr2 || yy < 0 || xx < 0 || yy >= NY || xx >= NX) continue; const c = yy * NX + xx; if (!(Gc[c] > 0.02)) H[c] = 1; } }
+  return { G: Gc, sum: Math.max(sum, 1e-3), F, A, H };
 }
 function progress() { if (!glueG || glueG.length !== N) return 0; let s = 0; for (let i = 0; i < N; i++) s += Math.min(1, E[i]) * glueG[i]; return s / glueSum; }
 function density() { // grains per cell, in layers, softened; the pressure of sand piled above the sheet; and how much of it slides
@@ -504,7 +530,8 @@ function physics(dt, tx, ty, ag, tack, offP, vOff, trk, pk = 1, muMin = 0) {
     let x = xy[2 * i], y = xy[2 * i + 1];
     const gx = Math.min(NX - 2, Math.max(1, (x * icw) | 0)), gy = Math.min(NY - 2, Math.max(1, (y * ich) | 0)), c = gy * NX + gx;
     let dist = 0, m = mov[i];
-    if (!(m & 1) && Math.max(mu[i] * rough[c], muMin) > hold[c]) { // holds: only the tipped card's edge and the glue can take it
+    const mf = m & 32 ? Math.max(HOLD_MU, muMin) : muMin; // mov bit 32: come to rest beside the words; it grips harder
+    if (!(m & 1) && Math.max(mu[i] * rough[c], mf) > hold[c]) { // holds: only the tipped card's edge and the glue can take it
       if ((m & 2) && trkP > 0.02 && (rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) < trkP) { removeGrain(i); i--; continue; }
     } else {
     let vx = vel[2 * i], vy = vel[2 * i + 1];
@@ -517,10 +544,10 @@ function physics(dt, tx, ty, ag, tack, offP, vOff, trk, pk = 1, muMin = 0) {
       }
     }
     if (kick > 0) { ax += ((rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) - 0.5) * kick; ay += ((rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) - 0.5) * kick; }
-    const am = Math.sqrt(ax * ax + ay * ay), f = Math.max(mu[i] * rough[c], muMin) * mS * G;
+    const am = Math.sqrt(ax * ax + ay * ay), f = Math.max(mu[i] * rough[c], mf) * mS * G;
     const fs = m & 1 ? f : f * cfa[c]; // mov bit 1: sliding; bit 2: resting against an edge (it already had its chance to fall)
     if ((m & 1) || am > fs) {
-      m |= 1;
+      m = (m | 1) & ~32;
       const sp = Math.sqrt(vx * vx + vy * vy), fk = KIN * f;
       if (sp > 1) { ax -= (vx / sp) * fk; ay -= (vy / sp) * fk; } else if (am > 0) { const s = Math.max(0, am - fk) / am; ax *= s; ay *= s; }
       vx += (ax - DRAG * vx) * dt; vy += (ay - DRAG * vy) * dt;
@@ -542,12 +569,20 @@ function physics(dt, tx, ty, ag, tack, offP, vOff, trk, pk = 1, muMin = 0) {
     } else if ((m & 2) && trkP > 0.02 && (rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) < trkP) { removeGrain(i); i--; continue; } // the finished card tips: sand banked in a corner goes over too
     }
     const cc = Math.min(NY - 1, (y * ich) | 0) * NX + Math.min(NX - 1, (x * icw) | 0);
+    // moment 2: sand sliding past the words may come to rest just beside them, a thin surplus around the lettering
+    if (holdOn && dist > 0 && haloA[cc] && cnt[cc] < HCAP && (rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) < HOLD_B * dist) {
+      vel[2 * i] = vel[2 * i + 1] = 0; mov[i] = (mov[i] & 2) | 32; continue; }
     if (!glueA[cc] || !(E[cc] < 1)) continue; // no glue here, or the spot is already full
     const g = glueF[Math.min(FH - 1, y | 0) * FW + Math.min(FW - 1, x | 0)];
     if (g > 64) {
       const contact = Math.min(1, 1 / Math.max(hb[cc], 1e-3));
-      const pr = (g / 255) * (1 - E[cc]) * (AS * dt + BS * dist) * contact * tack;
-      if ((rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) < pr) { catchGrain(i, x, y); i--; }
+      const pr = (g / 255) * (1 - E[cc]) * (AS * dt * clA + BS * dist * clB) * contact * tack;
+      if ((rq ^= rq << 13, rq ^= rq >>> 17, rq ^= rq << 5, (rq >>> 0) * 2.3283064365386963e-10) < pr) {
+        // moment 2: under a sheet it is the bottom grain that sticks; the loose sand above it is unchanged, so the words
+        // never show through as pale hollows. Only the last thin grains passing over are taken out of the loose sand.
+        if (clA > 1 && hb[cc] > 0.55) E[cc] += 1 / (STK * Math.max(glueG[cc], 0.25));
+        else { catchGrain(i, x, y); i--; }
+      }
     }
   }
 }
@@ -583,7 +618,7 @@ function brushGrain(i, o) {
   if (d < BR) {
     const g = glueF[Math.min(FH - 1, y | 0) * FW + Math.min(FW - 1, x | 0)];
     if (g > 64) { const c = Math.min(NY - 1, (y / ch) | 0) * NX + Math.min(NX - 1, (x / cw) | 0);
-      if (E[c] < 1 && rnd() < 0.22 * (1 - E[c])) { catchGrain(i, x, y); return 1; } }
+      if (E[c] < 1 && rnd() < (stage === 2 ? 0.22 * BCLING : 0.22) * (1 - E[c])) { catchGrain(i, x, y); return 1; } }
   }
   if (d < 1e-3) { const s = rnd() < 0.5 ? 1 : -1; nx = -fy * s; ny = fx * s; if (!moving) { const a = rnd() * 6.283; nx = Math.cos(a); ny = Math.sin(a); } }
   else { nx /= d; ny /= d; }
@@ -595,6 +630,24 @@ function brushGrain(i, o) {
   return 0;
 }
 const brushQ = []; // finger segments since the last frame (x0, y0, x1, y1 …)
+// moment 2, painting: the words under the fingertip take their grains (the glue only: the paper is never coloured), about
+// PAINT of a word's grains a pass along its middle, less toward the rim of the fingertip
+const PR = BR * PAINT_R, PR2 = PR * PR;
+function paintSegs(n) {
+  const k = PAINT * 0.75 / PR;
+  for (let s = 0; s < n; s++) {
+    const o = s * SEGW, x0 = segs[o], y0 = segs[o + 1], sx = segs[o + 2], sy = segs[o + 3], L2 = segs[o + 4], w = k * Math.max(Math.sqrt(L2), 2);
+    const gx0 = Math.max(0, Math.floor((Math.min(x0, x0 + sx) - PR) * icw)), gx1 = Math.min(NX - 1, Math.floor((Math.max(x0, x0 + sx) + PR) * icw));
+    const gy0 = Math.max(0, Math.floor((Math.min(y0, y0 + sy) - PR) * ich)), gy1 = Math.min(NY - 1, Math.floor((Math.max(y0, y0 + sy) + PR) * ich));
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const c = gy * NX + gx; if (!(glueG[c] > 0) || !(E[c] < 1.2)) continue;
+      const px = (gx + 0.5) * cw - x0, py = (gy + 0.5) * ch - y0;
+      let t = L2 > 0 ? (px * sx + py * sy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = px - sx * t, qy = py - sy * t, d2 = qx * qx + qy * qy;
+      if (d2 < PR2) E[c] += w * (1 - d2 / PR2);
+    }
+  }
+}
 // the queued strokes, cut into steps of at most half the fingertip (fewer, longer steps when the finger races), are
 // walked in one pass over the grains: each grain meets the steps in order, so it is the same as stroke after stroke
 function brushFlush() {
@@ -609,6 +662,7 @@ function brushFlush() {
     }
   }
   brushQ.length = 0;
+  if (stage === 2 && state === "play" && PAINT > 0) paintSegs(n);
   for (let i = 0; i < alive; i++) {
     if (mov[i] & 4) continue;
     const x = xy[2 * i], y = xy[2 * i + 1];
@@ -620,20 +674,19 @@ function brushFlush() {
 // ---------- state ----------
 let state = "idle", tState = 0, playT = 0, interactT = 0, idleT = 0, simT = 0, wipe = 1, fade = CAPTURE ? 1 : 0, prog = 0;
 let tilt = { x: 0, y: 0 }, raw = { x: 0, y: 0 }, drag = { x: 0, y: 0 }, prevTilt = { x: 0, y: 0 }, agit = 0, shake = 0;
-const thr = { x: 0, y: 0 }, thrI = { x: 0, y: 0 }, thrM = { x: 0, y: 0 }, mot = { x: 0, y: 0 }, tipDir = { x: 0, y: 1 };
+const thr = { x: 0, y: 0 }, thrI = { x: 0, y: 0 }, thrM = { x: 0, y: 0 }, mot = { x: 0, y: 0 };
 let inputMode = "none", gotOrient = false, base = null, needBase = true, finishT = 0, dustOn = false, baseCol = COVER;
 const ui = { start: 1, hint: 0, breath: 0 };
-const TIP = 3.6; // seconds the finished card takes to let its loose sand slide off
-let tipLen = TIP, tipMax = TIP; // the more sand is left when the card completes, the longer and gentler the tip that lets it go
+let shakeT = 1e9, eFull = false; // when the shake came (the scatter timer runs from it); the finished card fully written
 
-// ---------- staged reveal (Harry 12/04: brush first, then the shake) ----------
-// stage 0: a sealed sheet that only a finger moves; a shake does nothing yet. Under it the whole card is already written
-// in glued grains, each line in its own place, so wherever a finger brushes, those words show. stage 1: enough sand has
-// been brushed aside (the date, near the middle, is clear enough, or enough of the screen is bare) and the hint asks for a
-// shake. The shake levels the sheet: sand from the ridges the finger left slides back into the furrows; the glued words
-// stay as they are. stage 2 (slow):
-// the sheet loosens from the middle outward and slides toward the edges for a few seconds, some of it over them, the
-// rest banking in drifts; the guest pours the drifts off with a tilt or brushes them aside, and the card completes.
+// ---------- two moments (Harry 12/04: brush first, then the shake) ----------
+// stage 0: a sealed sheet that only a finger moves; a shake does nothing yet. Under it only the date and time are written
+// in glued grains, in their own place, so a finger finds the date and nothing else. stage 1: the date is clear enough (or
+// enough of the screen is bare) and the hint asks for a shake. The shake levels the sheet: sand from the ridges the
+// finger left slides back into the furrows; the date's glued grains stay. stage 2 (slow): the whole card's glue comes
+// alive under the sand and the sheet loosens from the date outward, sliding toward the edges for a few seconds, some of
+// it over them, the rest banking in drifts. Grains sliding over the glue stick, so the rest of the card is written by
+// the passing sand; the guest pours the drifts off with a tilt or brushes them aside, and the card completes.
 // Levelling grains slide scripted paths (mov bit 4) and land with a little speed; physics takes them back on landing.
 let stage = 0, stageT = 0, burst = null, armed = true, calmAt = -1, flickArmed = true, loose = null, clr = 0, bare = 0, lastBrush = -1e9, brushT = 0, tiltHintT = 0;
 const TILT_HINT = 5; // seconds the one tilt line stays after the card opens; then the card is left clean (👓 12/04)
@@ -644,12 +697,12 @@ function fly(i, tx, ty, t0, dur, bits) {
   rDelay[2 * i] = simT + t0; rDelay[2 * i + 1] = Math.max(0.06, dur); vel[2 * i] = vel[2 * i + 1] = 0; mov[i] = 4 | bits;
   return t0 + Math.max(0.06, dur);
 }
-function flyStep() { // bit 8: lands off the paper (gone); bit 16: eased both ends (sand sliding back into a hollow)
+function flyStep() { // bit 8: lands off the paper (gone); bit 16: eased both ends (sand sliding back into a hollow); bit 64: eased in (scattering away)
   const vl = burst ? burst.vland : 20;
   for (let i = 0; i < alive; i++) {
     const m = mov[i]; if (!(m & 4)) continue;
     const e = Math.min(1, Math.max(0, (simT - rDelay[2 * i]) / rDelay[2 * i + 1]));
-    const s = m & 16 ? e * e * (3 - 2 * e) : 1 - Math.pow(1 - e, 2.4);
+    const s = m & 16 ? e * e * (3 - 2 * e) : m & 64 ? e * e : 1 - Math.pow(1 - e, 2.4);
     const fx = rFrom[2 * i], fy = rFrom[2 * i + 1], tx = rTo[2 * i], ty = rTo[2 * i + 1];
     xy[2 * i] = fx + (tx - fx) * s; xy[2 * i + 1] = fy + (ty - fy) * s;
     if (e < 1) continue;
@@ -658,13 +711,13 @@ function flyStep() { // bit 8: lands off the paper (gone); bit 16: eased both en
     vel[2 * i] = ((tx - fx) / d) * v; vel[2 * i + 1] = ((ty - fy) / d) * v; mov[i] = 1;
   }
 }
-function prefillCard() { // under the sand the whole card is already written in glued grains: the finger only uncovers them
-  const cn = GV.cardN;
-  for (let i = 0; i < N; i++) if (glueG[i] > 0) E[i] = Math.max(E[i], 0.82 + 0.18 * cn[i]);
+function prefillDate() { // moment 1: under the sand only the date is written in glued grains; the finger only uncovers it
+  const cn = GV.cardN, dg = GV.date.G;
+  for (let i = 0; i < N; i++) if (dg[i] > 0) E[i] = Math.max(E[i], 0.82 + 0.18 * cn[i]);
 }
 // The shake levels the sheet, as a shaken tray of sand does: grains on the ridges the finger piled up slide into the
 // nearest hollows (searching outward), until every cell holds its share of an even sheet again.
-const LEVEL_R = [7, 18, 40, 90]; // css px
+const LEVEL_R = [7, 18, 40, 90, 170, 300]; // css px (moment 2 needs sand back over every word the finger bared)
 // probe directions and radii from one random number each (no trig in the loop: the shake must not hitch on the phone)
 const LDIR = new Float32Array(128), LSQ = new Float32Array(256);
 for (let k = 0; k < 64; k++) { LDIR[2 * k] = Math.cos(k * Math.PI / 32); LDIR[2 * k + 1] = Math.sin(k * Math.PI / 32); }
@@ -683,7 +736,7 @@ function levelSand(dx, dy) {
   const w = duneC.w, s = duneC.s, need = new Float32Array(N), pm = new Float32Array(N);
   for (let c = 0; c < N; c++) { need[c] = (w[c] * A) / s - cn[c]; pm[c] = need[c] < -0.5 ? -need[c] / cn[c] : 0; } // > 0 a hollow, < 0 a ridge
   burst = { kind: "card", end: simT, swapAt: Infinity, swapped: false, vland: 20, dx, dy, moved: 0 };
-  lev = { i: 0, A, need, pm, t0: simT, rq: ((rnd() * 4294967296) | 0) || 1 };
+  lev = { i: 0, A, need, pm, w, k: A / s, pass: 0, t0: simT, rq: ((rnd() * 4294967296) | 0) || 1 };
   levelStep();
 }
 function levelStep() {
@@ -708,23 +761,31 @@ function levelStep() {
       }
     }
     if (best < 0) continue;
-    need[best] -= 1;
+    need[best] -= 1; need[c] += 1;
     const tx = ((best % NX) + rnd()) * cw, ty = (((best / NX) | 0) + rnd()) * ch, d = Math.hypot(tx - x, ty - y);
     end = Math.max(end, simT + fly(i, tx, ty, Math.max(0.01, 0.04 + 0.22 * rnd() + 0.0015 * d - lag), 0.42 + d / 190 + 0.25 * rnd(), 16));
     moved++;
   }
   L.i = i; L.rq = rq; b.end = end; b.moved += moved; kDirty = true;
-  if (i >= n) { lev = null; b.swapAt = b.end + 0.05; }
+  if (i >= n) {
+    // a wide patch the finger bared is not filled from its rims in one pass: look again from the ridges still left
+    let left = 0; for (let c = 0; c < N; c++) if (need[c] > 0.5) left += need[c];
+    if (L.pass < 3 && left > 0.01 * L.A) {
+      L.pass++; L.i = 0;
+      for (let c = 0; c < N; c++) { const own = L.k * L.w[c] - need[c]; pm[c] = need[c] < -0.5 && own > 0 ? -need[c] / own : 0; }
+    } else { lev = null; b.swapAt = b.end + 0.05; }
+  }
 }
 function swapAndLoosen() {
   const b = burst; b.swapped = true; lev = null;
   density();
-  // the card's glued grains stay exactly as they are: words the finger has already found stay, words still under the
-  // sand show the moment the sheet slides off them (12/04: nothing is reset here, so no line waits for the end)
-  // no flight: the sheet comes loose where it lies and physics slides it out from the middle (see LOOSE)
+  // moment 2: the whole card's glue comes alive under the sheet. The date keeps its grains; nothing else is written yet,
+  // so every other word, the drawing, the 囍 and the frame are written only by grains that stick as the sheet slides over
+  glueMode = "card"; applyGlue();
+  // no flight: the sheet comes loose where it lies and physics slides it out from the date (see LOOSE)
   for (let i = 0; i < alive; i++) mov[i] = (mov[i] & 2) | 1;
   const m = Math.hypot(b.dx, b.dy) || 1, g = dateGeom();
-  loose = { t0: simT, cx: g.cx, cy: g.cy, dx: 0.35 * b.dx / m, dy: 0.35 * b.dy / m };
+  loose = { t0: simT + LOOSE_DELAY, cx: g.cx, cy: g.cy, dx: 0.35 * b.dx / m, dy: 0.35 * b.dy / m }; // it rests on the glue a moment, then slides
   kDirty = true; b.end = simT;
   stage = 2; stageT = 0; playT = 0; interactT = 0; idleT = 0; finishT = 0; dustOn = false;
 }
@@ -734,8 +795,23 @@ function tryStage(src, dx, dy) { // only once the finger has opened the sand (st
   let m = Math.hypot(dx || 0, dy || 0);
   if (!(m > 1e-6)) { const a = rnd() * 6.283; dx = Math.cos(a); dy = Math.sin(a); m = 1; }
   levelSand(dx / m, dy / m);
-  shake = Math.max(shake, 0.9);
+  shake = Math.max(shake, 0.9); shakeT = simT;
   return true;
+}
+// The end (Harry 12/04, «最后timer30s会消失散落»): the sand left on the card scatters off it, outward from the middle as
+// a wave, each grain gathering speed as it goes; the card stays clean behind it.
+function scatterSand() {
+  state = "done"; tState = 0; loose = null; dustOn = false; holdOn = false;
+  const cx = VW / 2, cy = VH / 2, R = Math.hypot(cx, cy);
+  let end = simT;
+  for (let i = 0; i < alive; i++) {
+    const x = xy[2 * i], y = xy[2 * i + 1], dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy) + 1e-3, j = (rnd() - 0.5) * 0.7;
+    let ux = (dx - dy * j) / d, uy = (dy + dx * j) / d; const um = Math.sqrt(ux * ux + uy * uy); ux /= um; uy /= um;
+    const tX = ux > 1e-4 ? (VW - x) / ux : ux < -1e-4 ? -x / ux : 1e9, tY = uy > 1e-4 ? (VH - y) / uy : uy < -1e-4 ? -y / uy : 1e9;
+    const D = Math.max(0, Math.min(tX, tY)) + 10 + 50 * rnd();
+    end = Math.max(end, simT + fly(i, x + ux * D, y + uy * D, 0.05 + 0.9 * (d / R) + 0.4 * rnd(), 0.5 + D / (480 * (0.7 + 0.6 * rnd())), 8 | 64));
+  }
+  burst = { kind: "scatter", end, vland: 20 }; kDirty = true;
 }
 function hintText() {
   const d = inputMode === "drag";
@@ -750,7 +826,7 @@ function hintText() {
 function begin() {
   if (state !== "idle") return;
   state = "play"; tState = 0; playT = 0; interactT = 0; idleT = 0; stage = 0; stageT = 0; burst = null; armed = true;
-  brushT = 0; lastBrush = -1e9; bare = 0; glueMode = "card"; applyGlue(); prefillCard();
+  brushT = 0; lastBrush = -1e9; bare = 0; shakeT = 1e9; eFull = false; glueMode = "date"; applyGlue(); prefillDate(); // moment 1: the date alone
   elStart.style.pointerEvents = "none"; elStart.setAttribute("aria-hidden", "true"); elStart.tabIndex = -1; elStart.blur();
   if (REDUCED) { state = "reduced"; tState = 0; stage = 2; glueMode = "card"; applyGlue(); E.fill(1); alive = 0; kDirty = true; density(); baseCol = PAPER; fade = 0; }
 }
@@ -891,7 +967,8 @@ function update(dt) {
     playT += dt; stageT += dt; ui.start = Math.max(0, ui.start - dt * 2.5); fade = Math.min(1, fade + dt / 0.6);
     const active = readInput(dt) || simT - lastBrush < 0.25;
     if (active) { interactT += dt; idleT = 0; } else idleT += dt;
-    if (burst) { if (lev) levelStep(); flyStep(); if (burst.kind === "card" && !burst.swapped) { if (simT >= burst.swapAt) swapAndLoosen(); } else if (simT > burst.end + 0.02) burst = null; }
+    if (burst) { if (lev) levelStep(); flyStep(); if (burst.kind === "card" && !burst.swapped) { if (simT >= burst.swapAt) swapAndLoosen(); }
+      else if (simT > burst.end + 0.02) { if (burst.kind === "scatter" && alive > 0) { alive = 0; kDirty = true; } burst = null; } }
     if (brushQ.length) { if (!burst) brushFlush(); else brushQ.length = 0; }
     // until the card is opened the sheet is sealed: it only shivers under a tilt and keeps its edges. In stage 0 only the
     // finger moves it: a shake throws nothing (Harry 12/04: a shake before brushing does nothing)
@@ -899,28 +976,23 @@ function update(dt) {
     let tx = tilt.x * still + thr.x * tk, ty = tilt.y * still + thr.y * tk, ag = agit * (stage === 0 ? 0.1 : sealed ? 0.25 : 1);
     let offP = sealed ? 0 : POFF, vOff = VOFF, trk = sealed ? 0 : TRK;
     const pk = sealed ? 0.3 : 1, muMin = sealed ? 0.14 : 0;
-    const tipping = state === "done" && tState < tipLen;
-    if (tipping) { // the finished card is slowly tipped so its last loose sand slides off over the nearest edge, as in sand art
-      if (alive > 0 && tState > tipLen - 1 && tipLen < tipMax) tipLen = Math.min(tipMax, tState + 1); // held until the last grain is off
-      const e = sstep(0, 0.6 * tipLen, tState) * Math.min(1, (tipLen - tState) / 0.9);
-      tx = tx * (1 - e) + 0.7 * tipDir.x * e; ty = ty * (1 - e) + 0.7 * tipDir.y * e; ag = Math.max(ag, 0.3 * e);
-      offP = 1; vOff = 0; trk = 8;
-    }
+    holdOn = stage === 2 && state === "play" && !burst; // moment 2: sand may come to rest around the words
     // stage 2: the sheet loosens from the middle for a few seconds (a slow push, a little shiver, edges a little more open)
     loosen.rad = 0; loosen.fr = 1e9;
     if (loose) { // the loosening spreads out from the middle as a front (no sheet moves all at once)
       const t = simT - loose.t0, env = sstep(0, LOOSE_T[0], t) * (1 - sstep(LOOSE_T[1], LOOSE_T[2], t));
-      loosen.rad = LOOSE * env; loosen.cx = loose.cx; loosen.cy = loose.cy; loosen.dx = loose.dx; loosen.dy = loose.dy; loosen.fr = 30 + 160 * t;
+      loosen.rad = LOOSE * env; loosen.cx = loose.cx; loosen.cy = loose.cy; loosen.dx = loose.dx; loosen.dy = loose.dy; loosen.fr = 30 + 160 * Math.max(0, t);
       ag = Math.max(ag, 0.3 * env); offP = Math.max(offP, POFF + (LOOSE_OFF - POFF) * env);
       if (t > LOOSE_T[2]) loose = null;
     }
-    // tilting pours: sand pressed against the low edge goes over it, faster the steeper the phone
-    const pourOn = stage === 2 && !burst && !tipping;
+    // tilting pours: sand pressed against the low edge goes over it, faster the steeper the phone; it stays live until the scatter
+    const pourOn = stage === 2 && !burst && state === "play";
     pour.r = pourOn ? POUR * Math.max(0, tilt.x - 0.1) : 0; pour.l = pourOn ? POUR * Math.max(0, -tilt.x - 0.1) : 0;
     pour.b = pourOn ? POUR * Math.max(0, tilt.y - 0.1) : 0; pour.t = pourOn ? POUR * Math.max(0, -tilt.y - 0.1) : 0;
     // the glue gets a little tackier if it takes a long time, so the card always completes
     const open = stage === 2 && !burst && !loose, finishing = open && ((clr > 0.8 && interactT > 3) || dustOn);
     const tack = 1 + (open ? Math.min(1.5, Math.max(0, (playT - 24) / 30)) : 0) + (finishing ? 2 : 0);
+    clA = stage === 2 ? CLING_A : 1; clB = stage === 2 ? CLING_B : 1; // moment 2: the whole card's glue is tacky
     physics(Math.min(dt, 1 / 30), tx, ty, ag, tack, offP, vOff, trk, pk, muMin); // one step a frame: a slow frame slows the sand, never stacks work
     if ((++mfr & 3) === 0) { // the slow measures, every 4th frame
       prog = progress(); clr = stage === 0 ? clearOf(GV.date.G, GV.date.sum) : clearness(); // stage 0: how clear the date is
@@ -938,15 +1010,16 @@ function update(dt) {
         const r = dustOn ? 0.55 : 0.35, k = 1 - Math.exp(-dt * r * Math.min(1, finishT / (dustOn ? 1 : 2)));
         for (let i = 0; i < N; i++) if (glueG[i] > 0) E[i] += (1 - E[i]) * k;
       }
-      // done when the card is clear and complete; a mostly clear card left alone also lets its last sand go
-      if (prog > 0.975 && (clr > 0.92 || (clr > 0.8 && idleT > 5))) {
-        state = "done"; tState = 0;
-        tipLen = TIP + 3 * Math.min(1, alive / (0.5 * P)); tipMax = tipLen + 6;
-        let sx = VW / 2, sy = VH / 2;
-        if (alive > 0) { sx = sy = 0; for (let i = 0; i < alive; i++) { sx += xy[2 * i]; sy += xy[2 * i + 1]; } sx /= alive; sy /= alive; }
-        const d = [sx, VW - sx, sy, VH - sy], j = d.indexOf(Math.min(...d));
-        tipDir.x = j === 0 ? -1 : j === 1 ? 1 : 0; tipDir.y = j === 2 ? -1 : j === 3 ? 1 : 0;
-      }
+      // done once the words are written (by shake, pour or finger, in any mix) and the guest pauses, or when the card is
+      // clear and complete; at the latest SCATTER s after the shake whatever is left: the surplus scatters off and the card
+      // is written in full. A finger still painting gets a few s more.
+      const due = simT - shakeT >= SCATTER && !(simT - lastBrush < 0.3 && simT - shakeT < SCATTER + 4);
+      if (due || (prog > 0.98 && idleT > 2.5) || (prog > 0.975 && clr > 0.92)) scatterSand();
+    }
+    if (state === "done" && !eFull) { // the finished card: whatever the sand did not write is written as it scatters (grains appear, nothing fades)
+      const k = tState >= 3 ? 1 : 1 - Math.exp(-dt * 2.2 * sstep(0, 0.6, tState));
+      for (let i = 0; i < N; i++) if (glueG[i] > 0 && E[i] < 1) E[i] = tState >= 3 ? 1 : E[i] + (1 - E[i]) * k;
+      if (tState >= 3) eFull = true;
     }
     if (stage === 2 && ui.hint > 0.5) tiltHintT += dt;
     const want = hintText(), swap = elHint.textContent !== want;
@@ -1008,7 +1081,7 @@ function resize() {
       for (let i = 0; i < alive; i++) { xy[2 * i] *= fx; xy[2 * i + 1] *= fy; if (mov[i] & 4) mov[i] = 0; }
       if (loose) { loose.cx *= fx; loose.cy *= fy; }
       density();
-      if (stage < 2) { E.fill(0); prefillCard(); if (burst && !burst.swapped) swapAndLoosen(); } // the card keeps its words on the new screen
+      if (stage < 2) { E.fill(0); prefillDate(); if (burst && !burst.swapped) swapAndLoosen(); } // the date keeps its place on the new screen
       burst = null; kDirty = true;
     }
   }
@@ -1063,8 +1136,13 @@ Promise.all(["portrait", "landscape"].map((k) => loadImg(TEXT[k].glue).then((img
       shake: (a, dx, dy) => { if (stage < 2 && a >= 0.8 && state === "play") { tryStage("cap", dx, dy); return; } shake = Math.max(shake, a); if (dx != null && dy != null) addThrow(dx, dy, a); },
       step: (dt) => { update(dt); render(); return { state, stage, burst: burst ? burst.kind : null, loose: !!loose, p: +prog.toFixed(3), clear: +clr.toFixed(3), mass: +(alive / P).toFixed(3) }; },
       brush: (pts) => { for (let k = 1; k < pts.length; k++) brushQ.push(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]); lastBrush = simT; },
-      stage: () => ({ stage, stageT: +stageT.toFixed(2), burst: burst ? burst.kind : null, glueMode, brushT: +brushT.toFixed(2), clr: +clr.toFixed(3), bare: +bare.toFixed(3), onPaper: onP, hint: elHint.textContent, hintOp: +ui.hint.toFixed(2), alive, P }),
-      jump: () => { begin(); stage = 2; burst = null; loose = null; loosen.rad = 0; glueMode = "card"; applyGlue(); E.fill(1); alive = 0; kDirty = true; density(); prog = 1; clr = 1; state = "done"; tState = TIP + 5; fade = 1; ui.start = 0; ui.hint = 0; render(); },
+      stage: () => ({ stage, stageT: +stageT.toFixed(2), burst: burst ? burst.kind : null, glueMode, brushT: +brushT.toFixed(2), clr: +clr.toFixed(3), bare: +bare.toFixed(3), onPaper: onP, hint: elHint.textContent, hintOp: +ui.hint.toFixed(2), alive, P, state, simT: +simT.toFixed(2), shakeT: shakeT > 1e8 ? null : +shakeT.toFixed(2), scatter: SCATTER, held: (() => { let h = 0; for (let i = 0; i < alive; i++) if (mov[i] & 32) h++; return h; })(), eFull }),
+      // E per glue region: mean written share of glue cells inside a css box, and the most written off the glue (must stay 0)
+      ebox: (b) => { let s = 0, w = 0, off = 0; const x0 = Math.max(0, Math.floor(b[0] * icw)), x1 = Math.min(NX - 1, Math.floor(b[2] * icw)), y0 = Math.max(0, Math.floor(b[1] * ich)), y1 = Math.min(NY - 1, Math.floor(b[3] * ich));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = y * NX + x, g = glueG[c]; if (g > 0) { s += Math.min(1, E[c]) * g; w += g; } }
+        for (let c = 0; c < N; c++) if (!(glueG[c] > 0) && E[c] > off) off = E[c];
+        return { e: w > 0 ? +(s / w).toFixed(3) : 0, off: +off.toFixed(3) }; },
+      jump: () => { begin(); stage = 2; burst = null; loose = null; loosen.rad = 0; glueMode = "card"; applyGlue(); E.fill(1); alive = 0; kDirty = true; density(); prog = 1; clr = 1; state = "done"; tState = 10; eFull = true; fade = 1; ui.start = 0; ui.hint = 0; render(); },
       idleFrame: () => { ui.start = 0; elStart.style.opacity = "0"; render(); },
       bench: (frames) => { const t0 = performance.now(); for (let i = 0; i < frames; i++) update(1 / 60); const t1 = performance.now(); render(); return { msPerFrame: +((t1 - t0) / frames).toFixed(2), alive }; },
       info: () => ({ NX, NY, layout, stage, cell: +cw.toFixed(3), LAYER: +LAYER.toFixed(3), BEAD: +BEAD.toFixed(3), glueSum: +glueSum.toFixed(1), P, alive, renderer: gl.getParameter(gl.RENDERER) }),
